@@ -4,7 +4,7 @@ A room runs on one team member’s machine. It has no subscription, cloud accoun
 
 ## Start or resume a team room
 
-1. Install `plotline-live.vsix` via **Extensions → Install from VSIX**. To build it from source run `npm install`, `npm run build` and `python3 editor/package.py` at the project root.
+1. Download `plotline-live.vsix` from the [latest release](https://github.com/beckmanber/plotline/releases/latest) and install it via **Extensions → Install from VSIX**. To build it from source run `npm install`, `npm run build` and `python3 editor/package.py` at the project root.
 2. Open one repository at its root. In the Command Palette choose **Plotline: Host or Resume Room**. Confirm the private network prompt. A browser opens with the live view.
 3. Choose **Plotline: Copy Invite** and privately send the link to teammates. The host can choose **Join as editor** to show their own activity. Hosting alone does not share edits.
 4. To stop, click the hosting indicator or choose **Plotline: Stop Hosting**. Start again from the same folder to reuse the saved port and tokens. **Plotline: Replace Links and Host** replaces both tokens after stopping. Rotation blocks future access with the old links. It cannot erase pages previously downloaded by participants.

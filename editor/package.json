@@ -1,0 +1,48 @@
+{
+  "name": "plotline-live",
+  "displayName": "Plotline Live",
+  "description": "Share folder activity with a private Plotline session.",
+  "publisher": "plotline-local",
+  "version": "0.1.0",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "plotline.host",
+        "title": "Plotline: Host or Resume Room"
+      },
+      {
+        "command": "plotline.copyInvite",
+        "title": "Plotline: Copy Invite"
+      },
+      {
+        "command": "plotline.join",
+        "title": "Plotline: Join Room"
+      },
+      {
+        "command": "plotline.stop",
+        "title": "Plotline: Stop Sharing and Forget"
+      },
+      {
+        "command": "plotline.end",
+        "title": "Plotline: Stop Hosting"
+      },
+      {
+        "command": "plotline.rotate",
+        "title": "Plotline: Replace Links and Host"
+      }
+    ]
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ]
+}

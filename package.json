@@ -1,0 +1,44 @@
+{
+  "name": "git-plotline",
+  "version": "0.1.0",
+  "description": "Explore Git history as an offline planetary system with optional self-hosted team rooms.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Bernardo Beckman",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/beckmanber/plotline.git"
+  },
+  "homepage": "https://beckmanber.github.io/plotline/",
+  "bin": {
+    "plotline": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "assets",
+    "LIVE.md"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "keywords": [
+    "git",
+    "history",
+    "visualization",
+    "galaxy",
+    "cli"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "prepack": "npm run build",
+    "format": "prettier --write .",
+    "check:format": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "prettier": "3.10.1"
+  }
+}

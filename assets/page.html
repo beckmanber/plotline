@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>plotline</title>
+    <!-- Embedded font: Atkinson Hyperlegible Next, SIL Open Font License 1.1, https://openfontlicense.org -->
+    <style>
+      {{STYLE}}
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <button id="logo" title="Back to galaxy"><strong>plotline</strong></button> /
+          <span id="name"></span>
+        </div>
+        <details id="controls">
+          <summary aria-label="Controls" title="Controls"></summary>
+          <div id="actions">
+            <nav id="transport" class="transport" aria-label="Playback">
+              <button id="prev" aria-label="Previous chapter" title="Previous chapter">|◀</button
+              ><button id="play" aria-label="Play" title="Play or pause">▶</button
+              ><button id="next" aria-label="Next chapter" title="Next chapter">▶|</button>
+            </nav>
+            <button id="ambient" aria-pressed="false">Ambient<kbd>A</kbd></button>
+            <button id="systems" hidden>Choose project</button>
+            <button id="leave" hidden>Return to orbit<kbd>Esc</kbd></button>
+            <button id="gravity">Black holes</button>
+            <button id="chapters">Chapters</button>
+            <button id="files">Files</button>
+            <button id="reset" hidden>Reset view<kbd>R</kbd></button>
+            <button id="video">Save video</button><button id="image">Save image <kbd>4K</kbd></button>
+            <small
+              >Planet = folder · Moon = file<br />Drag to rotate · Scroll or pinch to zoom<br />Select a
+              planet to land · Esc to return<br />Space to play or pause</small
+            >
+          </div>
+        </details>
+      </header>
+      <canvas
+        id="stage"
+        role="img"
+        aria-label="Each planet represents a folder and each moon a file. Drag to rotate, pinch or scroll to zoom. I J K L rotate, Q E roll, R resets the view. Use Files for details."
+      ></canvas>
+      <div id="tip" hidden></div>
+      <footer id="timeline">
+        <div id="rail">
+          <div id="past"></div>
+          <input type="range" id="scrub" min="0" step="any" value="0" aria-label="Film position" />
+        </div>
+        <div id="duration"></div>
+      </footer>
+      <div class="sr" id="status" aria-live="polite"></div>
+    </main>
+    <dialog id="panel" aria-labelledby="heading">
+      <div class="row">
+        <h2 id="heading"></h2>
+        <button id="close">Close ×</button>
+      </div>
+      <div id="info"></div>
+      <div id="list"></div>
+    </dialog>
+    <script type="application/json" id="film">
+      {{FILM}}
+    </script>
+    <script>
+      {{PLAYER}}
+    </script>
+  </body>
+</html>

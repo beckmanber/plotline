@@ -1,0 +1,6 @@
+{
+  "printWidth": 110,
+  "tabWidth": 2,
+  "trailingComma": "all",
+  "overrides": [{ "files": "assets/page.html", "options": { "embeddedLanguageFormatting": "off" } }]
+}

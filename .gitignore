@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+*.tgz
+/plotline.html
+.DS_Store
+
+*.vsix

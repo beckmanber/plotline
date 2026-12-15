@@ -1,0 +1,7 @@
+dist
+docs
+package-lock.json
+assets/OFL.txt
+# Preserve the original Git reader and story algorithm byte for byte.
+src/history.ts
+src/story.ts

@@ -12,6 +12,7 @@ function folderParts(world, path) {
   }
   return [...parts].sort((a, b) => b[1].length - a[1].length);
 }
+
 function land(id, path = groups[id].path === "*" ? "" : groups[id].path) {
   const same = landing?.id === id;
   if (!ambient) seek(clock);
@@ -21,12 +22,14 @@ function land(id, path = groups[id].path === "*" ? "" : groups[id].path) {
   $("tip").hidden = true;
   dirty = true;
 }
+
 function leave() {
   if (landing) wheelGoal = null;
   landing = null;
   $("leave").hidden = true;
   dirty = true;
 }
+
 function landingFrame(c, places, w, h, hits, u, t) {
   const p = places.find((p) => p.g.id === landing.id);
   if (!p) return;
@@ -61,7 +64,7 @@ function landingFrame(c, places, w, h, hits, u, t) {
   const width = mobile ? w * 0.84 : w * 0.3;
   label(c, path || p.g.name, left, top, 20 * u, mono, white, "left", width);
   const limit = Math.max(1, Math.floor((h - top - 110) / 40));
-  for (const [[name, items], i] of parts.slice(0, limit).map((v, i) => [v, i])) {
+  for (const [i, [name, items]] of parts.slice(0, limit).entries()) {
     const cy = top + 37 + 40 * i;
     const a = (i + 0.6) * 2.4 + t * 0.026,
       d = r * 0.67 * Math.sqrt((i + 1) / Math.max(1, Math.min(parts.length, limit)));
@@ -93,6 +96,7 @@ function landingFrame(c, places, w, h, hits, u, t) {
   label(c, "Browse all files →", left, y0, 14 * u, mono, gold);
   hits.push({ x: left + width / 2, y: y0 - 5, label: true, width, height: 36, browse: true, g: p.g });
 }
+
 function paintPins(c, p, hits) {
   for (const pin of p.pins ?? []) {
     dot(c, pin.x, pin.y, 12, "#12141bd9");

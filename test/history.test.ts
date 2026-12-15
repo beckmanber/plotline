@@ -1,73 +1,12 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { parseLog, readHistory } from "../src/history.ts";
 import { renderPage } from "../src/page.ts";
 import { makeFilm } from "../src/projects.ts";
 import { buildFilm, groupFiles } from "../src/story.ts";
+import { repo } from "./repo.ts";
 
-// These tests build real repositories and read them with the real git.
-const made: string[] = [];
-after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
-let day = 0;
-function repo() {
-  const dir = mkdtempSync(join(tmpdir(), "plotline-"));
-  made.push(dir);
-  const git = (...args: string[]) => {
-    const date = new Date(Date.UTC(2020, 0, 1 + day)).toISOString();
-    return execFileSync(
-      "git",
-      [
-        "-C",
-        dir,
-        "-c",
-        "user.name=T",
-        "-c",
-        "user.email=t@example.com",
-        "-c",
-        "commit.gpgsign=false",
-        ...args,
-      ],
-      {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-        env: {
-          ...process.env,
-          GIT_AUTHOR_DATE: date,
-          GIT_COMMITTER_DATE: date,
-          GIT_CONFIG_GLOBAL: "/dev/null",
-        },
-      },
-    );
-  };
-  git("init", "-b", "main");
-  const write = (path: string, lines: number, word = "line") => {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(
-      join(dir, path),
-      Array.from({ length: lines }, (_, i) => `${path} ${word} ${i}\n`).join(""),
-    );
-  };
-  const commit = (message = "x") => {
-    day += 30;
-    git("add", "-A");
-    git("commit", "--allow-empty", "-m", message);
-  };
-  return {
-    dir,
-    git,
-    write,
-    commit,
-    move: (a: string, b: string) => {
-      mkdirSync(dirname(join(dir, b)), { recursive: true });
-      renameSync(join(dir, a), join(dir, b));
-    },
-    remove: (a: string) => rmSync(join(dir, a)),
-  };
-}
 const sizes = async (dir: string) =>
   Object.fromEntries((await readHistory(dir)).files.map((f) => [f.path, f.sizes.map((s) => s[1])]));
 
@@ -119,8 +58,7 @@ test("a merged branch counts once, when it lands", async () => {
   r.git("checkout", "main");
   r.write("a.txt", 6);
   r.commit();
-  day += 30;
-  r.git("merge", "--no-ff", "side", "-m", "merge");
+  r.merge("side");
   const h = await readHistory(r.dir);
   assert.equal(h.commits.length, 3);
   assert.deepEqual(await sizes(r.dir), { "a.txt": [5, 6], "b.txt": [9] });
@@ -236,7 +174,7 @@ test("a dominant folder is opened, and folders are never more than eight", () =>
 
 test("problems are explained", async () => {
   const empty = repo();
-  await assert.rejects(readHistory(empty.dir));
+  await assert.rejects(readHistory(empty.dir), /There are no commits on HEAD/);
   await assert.rejects(readHistory(tmpdir()), /not a git repository/);
   await assert.rejects(readHistory(empty.dir, { branch: "--output=x" }), /cannot start with a dash/);
 });
@@ -259,7 +197,19 @@ test("an excluded folder leaves no trace, even in files that moved out of it", a
     [1, 40],
     [2, 40],
   ]);
-  assert.deepEqual((plan as typeof plan & { moves: unknown }).moves, [
-    { commit: 2, from: "src/plan.txt", to: "lib/plan.txt" },
-  ]);
+  assert.deepEqual(plan.moves, [{ commit: 2, from: "src/plan.txt", to: "lib/plan.txt" }]);
+});
+
+test("a file deleted, brought back and renamed was still gone in between", async () => {
+  const r = repo();
+  r.write("a.txt", 10);
+  r.write("keep.txt", 3);
+  r.commit();
+  r.remove("a.txt");
+  r.commit();
+  r.write("a.txt", 12);
+  r.commit();
+  r.move("a.txt", "b.txt");
+  r.commit();
+  assert.deepEqual(await sizes(r.dir), { "b.txt": [10, -1, 12, 12], "keep.txt": [3] });
 });

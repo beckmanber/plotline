@@ -3,10 +3,17 @@ const { randomBytes, createHash } = require("node:crypto");
 const { spawn } = require("node:child_process");
 const { join } = require("node:path");
 const { window, workspace, commands } = vscode;
-let session, hosting, context, inviteLink, reconnect, retry;
+
+let context;
+// Hosting: the CLI process and the link it printed.
+let hosting, inviteLink;
+// Sharing: the room this window reports to, and the timers that bring it back.
+let session, reconnect, retry;
+
 function key(folder) {
   return "plotline." + createHash("sha256").update(folder.uri.toString()).digest("hex");
 }
+
 function parseInvite(input) {
   if (/^\d{1,5}:[a-f0-9]{48}$/.test(input)) {
     const [port, token] = input.split(":");
@@ -18,6 +25,7 @@ function parseInvite(input) {
     );
   if (match) return { url: match[1], token: match[2] };
 }
+
 async function chooseFolder() {
   const folders = workspace.workspaceFolders;
   if (!workspace.isTrusted || !folders?.length) {
@@ -26,6 +34,7 @@ async function chooseFolder() {
   }
   return folders.length === 1 ? folders[0] : window.showWorkspaceFolderPick();
 }
+
 async function host(rotate = false) {
   if (hosting) return window.showInformationMessage("Already hosting. Stop hosting first to change rooms.");
   const folder = await chooseFolder();
@@ -49,9 +58,9 @@ async function host(rotate = false) {
   indicator.tooltip = "Stop hosting";
   indicator.show();
   let log = "",
-    err = "";
+    problem = "";
   child.stderr.on("data", (data) => {
-    err = (err + data).slice(-500);
+    problem = (problem + data).slice(-500);
   });
   child.stdout.on("data", (data) => {
     if (hosting !== child || inviteLink) return;
@@ -80,15 +89,18 @@ async function host(rotate = false) {
     if (message) window.showErrorMessage(message);
   }
   child.once("error", () => finish("Could not start Plotline. Install Node.js 22.18+ on PATH."));
-  child.once("close", (code) => finish(code ? "Plotline: " + err : ""));
+  child.once("close", (code) => finish(code ? problem || "Plotline stopped." : ""));
 }
+
 function copyInvite() {
   if (!inviteLink) return window.showInformationMessage("Host a room first.");
   return vscode.env.clipboard.writeText(inviteLink);
 }
+
 function end() {
   hosting?.kill();
 }
+
 async function getGroups(s) {
   const res = await fetch(s.url + "/groups", {
     headers: s.headers,
@@ -101,6 +113,7 @@ async function getGroups(s) {
   s.groups = groups;
   s.refreshed = Date.now();
 }
+
 function send(s, group) {
   s.pending = s.pending
     .then(async () => {
@@ -134,6 +147,7 @@ function send(s, group) {
     });
   return s.pending;
 }
+
 async function stop(forget = true) {
   if (reconnect) {
     clearTimeout(reconnect);
@@ -153,6 +167,7 @@ async function stop(forget = true) {
     for (const f of workspace.workspaceFolders ?? []) await context.secrets.delete(key(f));
   }
 }
+
 async function joinRoom(link, folder, savedName) {
   folder = folder ?? (await chooseFolder());
   if (!folder || !workspace.isTrusted) return;
@@ -205,6 +220,7 @@ async function joinRoom(link, folder, savedName) {
   status.show();
   session = { ...s, status };
 }
+
 async function restore() {
   if (!workspace.isTrusted || !context.secrets || session) return;
   for (const folder of workspace.workspaceFolders ?? []) {
@@ -215,6 +231,7 @@ async function restore() {
     }
   }
 }
+
 function edited({ document, contentChanges }) {
   const s = session;
   if (
@@ -249,6 +266,7 @@ function edited({ document, contentChanges }) {
   s.group = group;
   return send(s, group);
 }
+
 exports.activate = (ctx) => {
   context = ctx;
   for (const [id, fn] of Object.entries({
@@ -263,6 +281,7 @@ exports.activate = (ctx) => {
   ctx.subscriptions.push(workspace.onDidChangeTextDocument(edited));
   if (ctx.secrets) reconnect = setTimeout(restore, 500);
 };
+
 exports.deactivate = () => {
   end();
   return stop(false);

@@ -50,8 +50,10 @@ footer {
   padding: 0 var(--pad);
   justify-content: space-between;
   min-height: 76px;
+  pointer-events: none;
 }
 header {
+  transition: opacity 0.65s;
   text-shadow: 0 1px 5px black;
   position: absolute;
   inset: 0 0 auto;
@@ -235,6 +237,16 @@ input[type="search"] {
   cursor: text;
   margin: 8px 0;
 }
+.folder {
+  margin-right: 18px;
+  white-space: normal;
+  color: var(--gold);
+}
+.preview {
+  width: 100%;
+  touch-action: pan-y;
+  cursor: grab;
+}
 #tip {
   position: absolute;
   pointer-events: none;
@@ -254,10 +266,6 @@ input[type="search"] {
 }
 [hidden] {
   display: none !important;
-}
-header,
-footer {
-  pointer-events: none;
 }
 #logo,
 #controls,
@@ -347,9 +355,6 @@ footer {
 #ambient[aria-pressed="true"] kbd::before {
   content: "On  ·  ";
   color: var(--gold);
-}
-header {
-  transition: opacity 0.65s;
 }
 body.idle header,
 body.idle #tip {

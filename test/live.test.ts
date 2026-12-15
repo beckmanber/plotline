@@ -1,10 +1,13 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { Readable } from "node:stream";
-import { relay } from "../src/live.ts";
-import { readFile } from "node:fs/promises";
-import vm from "node:vm";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { test } from "node:test";
+import vm from "node:vm";
+import { relay } from "../src/live.ts";
+import { roomFor } from "../src/session.ts";
+import { folder } from "./repo.ts";
 
 test("two editors report only mapped folders, stop and expire", async (t) => {
   const { server, viewer, invite, update } = relay("<body></body>", ["src", "tests"], 500);
@@ -120,13 +123,8 @@ test("two editors report only mapped folders, stop and expire", async (t) => {
   assert.match((await fetch(base + viewer + "film")).text(), /revision two/);
 });
 
-test("room restart reuses both links, rotation invalidates them without changing the port", async (t) => {
-  const { roomFor } = await import("../src/session.ts");
-  const { mkdtemp, rm } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const dir = await mkdtemp(join(tmpdir(), "plotline-room-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+test("room restart reuses both links, rotation invalidates them without changing the port", async () => {
+  const dir = folder();
   const first = await roomFor("alpha", false, dir);
   await first.save(40001);
   const again = await roomFor("alpha", false, dir);
@@ -138,6 +136,8 @@ test("room restart reuses both links, rotation invalidates them without changing
   await rotated.save(40001);
   assert.deepEqual((await roomFor("alpha", false, dir)).room, rotated.room);
   assert.notEqual((await roomFor("beta", false, dir)).room.invite, rotated.room.invite);
+  for (const file of await readdir(dir)) await writeFile(join(dir, file), "not a room");
+  await assert.rejects(roomFor("alpha", false, dir), /is damaged/);
 });
 
 test("an opted-in editor remembers its private room, reconnects, then forgets", async () => {

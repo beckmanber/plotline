@@ -7,6 +7,7 @@ for (const f of files) {
   birth[first] = Math.min(birth[first], f.sizes[0][0]);
   for (const m of f.moves) birth[m.target] = Math.min(birth[m.target], m.commit);
 }
+
 const worldOrder = groups
   .map((g) => g.id)
   .filter((id) => isFinite(birth[id]))
@@ -37,6 +38,7 @@ for (const f of files) {
     prior = lines;
   }
 }
+
 const curves = deltas.map((totals) => [...totals].filter(([i]) => i > 0).sort((a, b) => a[0] - b[0]));
 function animatedLines(g, index, clock) {
   const curve = curves[g.id];
@@ -49,7 +51,8 @@ function animatedLines(g, index, clock) {
   }
   return Math.max(0, value);
 }
-function layout(state, box, mobile, unit, focus, index, clock, still) {
+
+function layout(state, box, mobile, unit, index, clock, still) {
   const { x, y, w, h } = box,
     n = worldOrder.length;
   const cols = mobile ? (n <= 2 ? 1 : n <= 6 ? 2 : 3) : n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4;

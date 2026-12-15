@@ -10,6 +10,7 @@ function hitAt(targets, x, y) {
       return h;
   }
 }
+
 const pointers = new Map();
 let moved = false;
 function changedView() {
@@ -18,6 +19,7 @@ function changedView() {
   $("reset").hidden = false;
   wake();
 }
+
 let wheelGoal = null,
   lastWheel = -Infinity,
   pullBack = 0;
@@ -29,11 +31,12 @@ function resetView() {
   $("reset").hidden = true;
 }
 $("reset").onclick = resetView;
+const activeView = () => landing?.view ?? camera;
 function zoomBy(factor, x, y, dx = 0, dy = 0) {
   const a = landing ? landing.area : screenArea;
   if (overview || !a || !Number.isFinite(factor) || factor <= 0) return;
-  const view = landing ? landing.view : camera;
-  const zoom = clamp(view.zoom * factor, 1, landing ? 1.38 : 3.8),
+  const view = activeView();
+  const zoom = clamp(view.zoom * factor, 1, landing ? MAX_LANDING_ZOOM : MAX_ZOOM),
     ratio = zoom / view.zoom;
   // Invert the previous transform at the pointer, then place that exact
   // point at the new pinch midpoint. All inputs use canvas CSS pixels.
@@ -45,15 +48,17 @@ function zoomBy(factor, x, y, dx = 0, dy = 0) {
   boundPan(view);
   changedView();
 }
+
 function stepWheel(dt) {
   if (!wheelGoal) return;
   const { x, y, zoom } = wheelGoal,
-    current = (landing?.view ?? camera).zoom;
+    current = activeView().zoom;
   const done = Math.abs(zoom - current) < 0.002 || calm.matches;
   const next = done ? zoom : current + (zoom - current) * (1 - Math.exp(-dt * 24));
   zoomBy(next / current, x, y);
   if (done) wheelGoal = null;
 }
+
 let pointerAim;
 function point(e) {
   const box = canvas.getBoundingClientRect();
@@ -66,6 +71,7 @@ function point(e) {
   }
   return pointerAim ?? { x: box.width / 2, y: box.height / 2 };
 }
+
 canvas.addEventListener(
   "wheel",
   (e) => {
@@ -83,7 +89,7 @@ canvas.addEventListener(
       if (h && delta < 0 && (pullBack -= delta) > 100) selectSystem(h.system);
       return;
     }
-    const view = landing?.view ?? camera;
+    const view = activeView();
     // Stop at the whole system. Trackpad momentum must never leave a project.
     if (delta > 0 && view.zoom === 1 && !wheelGoal) {
       if (landing) leave();
@@ -92,7 +98,11 @@ canvas.addEventListener(
     const target = wheelGoal?.zoom ?? view.zoom;
     const sameDirection = (target - view.zoom) * delta <= 0;
     const base = sameDirection ? target : view.zoom;
-    const zoom = clamp(base * Math.exp(clamp(-delta * 0.0018, -0.42, 0.42)), 1, landing ? 1.38 : 3.8);
+    const zoom = clamp(
+      base * Math.exp(clamp(-delta * 0.0018, -0.42, 0.42)),
+      1,
+      landing ? MAX_LANDING_ZOOM : MAX_ZOOM,
+    );
     wheelGoal = { x, y, zoom };
     if (calm.matches) stepWheel(0);
   },
@@ -121,8 +131,7 @@ canvas.addEventListener("gestureend", () => {
 canvas.onpointerdown = (e) => {
   wheelGoal = null;
   if (e.button !== 0 && e.button !== 1) return;
-  if (!pointers.size) moved = false;
-  else moved = true;
+  moved = pointers.size > 0;
   pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY, pan: e.shiftKey || e.button === 1 });
   canvas.setPointerCapture(e.pointerId);
   $("tip").hidden = true;
@@ -132,6 +141,7 @@ function release(e) {
   pointers.delete(e.pointerId);
   if (!pointers.size) canvas.style.cursor = "grab";
 }
+
 canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = release;
 canvas.onclick = (e) => {
   if (moved) return;
@@ -207,6 +217,15 @@ canvas.onpointermove = (e) => {
 canvas.onpointerleave = () => {
   $("tip").hidden = true;
 };
+// Yaw, pitch and roll for each key.
+const turnKeys = {
+  j: [-0.12, 0],
+  l: [0.12, 0],
+  i: [0, -0.12],
+  k: [0, 0.12],
+  q: [0, 0, -0.12],
+  e: [0, 0, 0.12],
+};
 document.onkeydown = (e) => {
   if (panel.open || e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key.toLowerCase();
@@ -221,34 +240,26 @@ document.onkeydown = (e) => {
     }
     return;
   }
-  if (key === "r") resetView();
-  if (["i", "k", "l", "j", "q", "e"].includes(key)) {
-    turn(
-      camera,
-      ((key === "l") - (key === "j")) * 0.12,
-      ((key === "k") - (key === "i")) * 0.12,
-      ((key === "e") - (key === "q")) * 0.12,
-    );
+  const turnBy = turnKeys[key];
+  if (turnBy) {
+    turn(camera, ...turnBy);
     changedView();
-  }
-  if (["+", "=", "-"].includes(key) && screenArea) {
+  } else if (key === "r") resetView();
+  else if (key === "a" && !e.repeat) $("ambient").click();
+  else if (["+", "=", "-"].includes(key) && screenArea) {
     wheelGoal = null;
     const a = landing?.area ?? screenArea;
     zoomBy(key === "-" ? 0.88 : 1.14, a.x + a.w / 2, a.y + a.h / 2);
-  }
-  if (e.key.toLowerCase() === "a" && !e.repeat) $("ambient").click();
-  if (e.key === " " && !["BUTTON", "SUMMARY"].includes(e.target.tagName)) {
+  } else if (key === " " && !["BUTTON", "SUMMARY"].includes(e.target.tagName)) {
     e.preventDefault();
     $("play").click();
-  }
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+  } else if (key === "arrowleft" || key === "arrowright") {
     e.preventDefault();
-    const forward = e.key === "ArrowRight";
+    const forward = key === "arrowright";
     if (e.shiftKey) $(forward ? "next" : "prev").click();
     else seek(clock + (forward ? 1 : -1));
-  }
-  if (e.key === "Home" || e.key === "End") {
+  } else if (key === "home" || key === "end") {
     e.preventDefault();
-    seek(e.key === "Home" ? 0 : LENGTH);
+    seek(key === "home" ? 0 : LENGTH);
   }
 };

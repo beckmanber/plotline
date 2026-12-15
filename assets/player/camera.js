@@ -3,9 +3,12 @@ let screenArea;
 // Unit quaternion in camera space. Incremental rotations about screen axes
 // allow tumbling through either pole without a singularity or angle limits.
 const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const MAX_ZOOM = 3.8,
+  MAX_LANDING_ZOOM = 1.38;
 function homeView() {
   return { q: [1, 0, 0, 0], matrix: identity, zoom: 1, panX: 0, panY: 0 };
 }
+
 let camera = homeView();
 function turn(view, dx, dy, roll = 0) {
   const angle = Math.hypot(dx, dy, roll);
@@ -36,9 +39,11 @@ function turn(view, dx, dy, roll = 0) {
     1 - 2 * (x * x + y * y),
   ];
 }
+
 function rotate(m, x, y, z) {
   return [m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z];
 }
+
 // At 1× there is no displacement. Above it, keep a planet in sight even
 // after a rotation, resize, or seek to a date with fewer active folders.
 function boundPan(view) {
@@ -46,6 +51,7 @@ function boundPan(view) {
   view.panX = limit ? clamp(view.panX, -limit, limit) : 0;
   view.panY = limit ? clamp(view.panY, -limit, limit) : 0;
 }
+
 function keepInSight(places, area, view, fit) {
   boundPan(view);
   if (!places.length || view.zoom === 1) return;
@@ -74,6 +80,7 @@ function keepInSight(places, area, view, fit) {
   view.panY += dy / h;
   boundPan(view);
 }
+
 function project(places, area, view, seconds = null) {
   const cx = area.x + area.w / 2,
     cy = area.y + area.h / 2;
@@ -93,7 +100,6 @@ function project(places, area, view, seconds = null) {
     p.matrix = view.matrix;
     p.x = cx + x * factor;
     p.y = cy + y * factor;
-
     p.r *= initial * factor;
     p.room *= initial * factor;
   }

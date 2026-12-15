@@ -1,5 +1,4 @@
-// Browse the project snapshots bundled in a multi-repository document.
-// The overview is derived entirely from the embedded snapshots.
+// The galaxy: one spiral per project, when the page holds several.
 const catalogue = systems.map((s, id) => {
   const active = s.files.filter((f) => f.sizes.at(-1)[1] >= 0);
   return { id, title: s.title, count: active.length, groups: new Set(active.map((f) => f.group)).size };
@@ -9,6 +8,7 @@ function selectSystem(id) {
   window.location.hash = "system-" + id;
   window.location.reload();
 }
+
 let galaxyPage = 0,
   pageCount = 1;
 function systemPage(w, h, total, page) {
@@ -37,10 +37,12 @@ function systemPage(w, h, total, page) {
   });
   return { index, pages, cw, ch, items };
 }
+
 function changePage(step) {
   galaxyPage = clamp(galaxyPage + step, 0, pageCount - 1);
   dirty = true;
 }
+
 function galaxy(c, w, h, time) {
   const targets = [],
     { index, pages, cw, ch, items } = systemPage(w, h, systems.length, galaxyPage);
@@ -84,6 +86,7 @@ function galaxy(c, w, h, time) {
   }
   return targets;
 }
+
 function navigateGalaxy() {
   if (!systems.length) return;
   dismiss();
@@ -109,6 +112,7 @@ function navigateGalaxy() {
   wake();
   dirty = true;
 }
+
 function chooseProject() {
   openPanel("Projects");
   const search = node("input", "");

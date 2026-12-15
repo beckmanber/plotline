@@ -9,6 +9,7 @@ function crewUpdate(people) {
     return { name, group, from: prior?.group, at: elapsed };
   });
 }
+
 function paintPresence(c, places, u) {
   for (const [i, person] of presence.entries()) {
     const target = places.find((p) => p.g.path === person.group);
@@ -42,6 +43,7 @@ function paintPresence(c, places, u) {
     c.restore();
   }
 }
+
 const deletions = [];
 for (const f of files)
   for (const [commit, size] of f.sizes)
@@ -50,44 +52,43 @@ for (const f of files)
       deletions.push({ at: eventTimes[commit], group: next?.source ?? f.group, seed: f.seed });
     }
 deletions.sort((a, b) => a.at - b.at);
-function effects(c, w, h, places, clock, beat, chapter, u, still) {
-  if (!still) {
-    const end = upper(deletions, clock, (d) => d.at);
-    for (let i = end - 1; i >= 0 && i >= end - 60; i--) {
-      const d = deletions[i],
-        age = (clock - d.at) / 1.3;
-      if (age >= 1) break;
-      const p = places.find((q) => q.g.id === d.group);
-      if (!p) continue;
-      const angle = tau * d.seed;
-      c.save();
-      c.globalAlpha = 1 - age;
-      for (let j = 0; j < 6; j++) {
-        const a = angle + j * 2.4,
-          dist = age * u * (10 + 4 * j);
-        dot(
-          c,
-          p.x + p.room * 0.85 * Math.cos(angle) + dist * Math.cos(a),
-          p.y + p.room * 0.55 * Math.sin(angle) + dist * Math.sin(a),
-          u * 1.6 * (1 - age),
-          "#e2c7ac",
-        );
-      }
-      c.restore();
+// Fragments that leave a planet when its files are deleted.
+function paintDeletions(c, places, clock, u) {
+  const end = upper(deletions, clock, (d) => d.at);
+  for (let i = end - 1; i >= 0 && i >= end - 60; i--) {
+    const { at, group, seed } = deletions[i],
+      age = (clock - at) / 1.3;
+    if (age >= 1) break;
+    const p = places.find((q) => q.g.id === group);
+    if (!p) continue;
+    const angle = tau * seed;
+    const x = p.x + p.room * 0.85 * Math.cos(angle),
+      y = p.y + p.room * 0.55 * Math.sin(angle);
+    c.save();
+    c.globalAlpha = 1 - age;
+    for (let j = 0; j < 6; j++) {
+      const a = angle + j * 2.4,
+        distance = age * u * (10 + 4 * j);
+      dot(c, x + distance * Math.cos(a), y + distance * Math.sin(a), u * 1.6 * (1 - age), "#e2c7ac");
     }
-    if (beat.hold && /^Version \d+\.0 is out\.$/.test(chapter.text)) {
-      const t = clamp((clock - beat.a) / 2);
-      c.save();
-      c.globalAlpha = 0.5 * (1 - t);
-      c.strokeStyle = gold;
-      c.lineWidth = 1.4 * u;
-      c.beginPath();
-      c.arc(w / 2, h / 2, t * Math.hypot(w, h) * 0.6, 0, tau);
-      c.stroke();
-      c.restore();
-    }
+    c.restore();
   }
 }
+
+// A wave that crosses the sky on a major release.
+function paintRelease(c, w, h, clock, beat, u) {
+  if (!beat.hold || !/^Version \d+\.0 is out\.$/.test(moments[beat.chapter].text)) return;
+  const t = clamp((clock - beat.a) / 2);
+  c.save();
+  c.globalAlpha = 0.5 * (1 - t);
+  c.strokeStyle = gold;
+  c.lineWidth = 1.4 * u;
+  c.beginPath();
+  c.arc(w / 2, h / 2, t * Math.hypot(w, h) * 0.6, 0, tau);
+  c.stroke();
+  c.restore();
+}
+
 function station(c, w, h, u, index, ambient, still, clock) {
   const time = commits[index] * 1000;
   const pulls = film.github.pulls.filter((p) => Date.parse(p.createdAt) <= time || ambient);

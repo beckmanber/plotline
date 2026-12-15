@@ -1,154 +1,255 @@
 /** Turns a history into a film: folders to colour, moments worth stopping at, and what to say about them. */
-import type { FileLife, History } from "./history.ts";
+import type { FileLife, History, Move, Tag } from "./history.ts";
 
 export type Group = { name: string; path: string };
 export type Chapter = { commit: number; text: string; group?: number };
+export type FilmFile = { path: string; group: number; sizes: [number, number][]; moves?: Move[] };
 export type Film = {
   title: string;
   commits: number[];
   groups: Group[];
-  files: { path: string; group: number; sizes: [number, number][] }[];
+  files: FilmFile[];
   chapters: Chapter[];
 };
 
+type Idea = Chapter & { score: number };
+/** What one commit did to one folder. `group` is the planet of the file that changed the most. */
+type Step = {
+  folder: string;
+  commit: number;
+  plus: number;
+  minus: number;
+  moved: number;
+  born: number;
+  gone: number;
+  heaviest: number;
+  group: number;
+};
+
 const MAX_GROUPS = 8;
-const peak = (f: FileLife) => Math.max(1, ...f.sizes.map((s) => s[1]));
+const peak = (file: FileLife) => Math.max(1, ...file.sizes.map(([, lines]) => lines));
+const isAlive = (file: FileLife) => file.sizes.at(-1)![1] >= 0;
+const topFolder = (path: string) => (path.includes("/") ? path.slice(0, path.indexOf("/")) : "");
+const called = (folder: string) => folder || "the top level";
 const number = (n: number) => n.toLocaleString("en-US");
-const count = (n: number, one: string) => `${number(n)} ${one}${n === 1 ? "" : "s"}`;
+const count = (n: number, noun: string) => `${number(n)} ${noun}${n === 1 ? "" : "s"}`;
 
 /** Top-level folders, opening up one that holds most of the project when there is room for its parts. */
 export function groupFiles(files: FileLife[]): { groups: Group[]; of: number[] } {
-  const key = files.map((f) => (f.path.includes("/") ? f.path.slice(0, f.path.indexOf("/")) : ""));
+  const keys = files.map((file) => topFolder(file.path));
   const weigh = () => {
-    const w = new Map<string, number>();
-    files.forEach((f, i) => w.set(key[i]!, (w.get(key[i]!) ?? 0) + peak(f)));
-    return [...w].sort((a, b) => b[1] - a[1]);
+    const weights = new Map<string, number>();
+    files.forEach((file, i) => weights.set(keys[i]!, (weights.get(keys[i]!) ?? 0) + peak(file)));
+    return [...weights].sort((a, b) => b[1] - a[1]);
   };
-  const settled = new Set([""]);
+
+  const total = files.reduce((sum, file) => sum + peak(file), 0);
+  const opened = new Set([""]);
   for (;;) {
-    const weights = weigh(), total = weights.reduce((n, [, w]) => n + w, 0);
-    const big = weights.find(([k, w]) => w > total * 0.55 && !settled.has(k));
+    const weights = weigh();
+    const big = weights.find(([key, weight]) => weight > total * 0.55 && !opened.has(key));
     if (!big || weights.length >= MAX_GROUPS) break;
-    const folder = big[0], next = files.map((f, i) => {
-      if (key[i] !== folder) return key[i]!;
-      const rest = f.path.slice(folder.length + 1), slash = rest.indexOf("/");
-      return slash < 0 ? folder : `${folder}/${rest.slice(0, slash)}`;
+    const [folder] = big;
+    opened.add(folder);
+    files.forEach((file, i) => {
+      if (keys[i] !== folder) return;
+      const inside = topFolder(file.path.slice(folder.length + 1));
+      if (inside) keys[i] = `${folder}/${inside}`;
     });
-    settled.add(folder);
-    next.forEach((k, i) => { key[i] = k; });
   }
+
   const weights = weigh();
   const named = weights.length > MAX_GROUPS ? weights.slice(0, MAX_GROUPS - 1) : weights;
   const groups = named.map(([path]) => ({ path, name: path || "top level" }));
   if (named.length < weights.length) groups.push({ path: "*", name: "other folders" });
-  const index = new Map(named.map(([k], i) => [k, i]));
-  return { groups, of: key.map((k) => index.get(k) ?? groups.length - 1) };
+  const index = new Map(named.map(([key], i) => [key, i]));
+  return { groups, of: keys.map((key) => index.get(key) ?? groups.length - 1) };
 }
 
-export function buildFilm(history: History, title: string, maxChapters = 9): Film {
-  const files = history.files.filter((f) => f.sizes.length);
-  if (!files.length) throw new Error("No files are left to show after the exclusions.");
-  const { groups, of } = groupFiles(files);
-  const { commits } = history, last = commits.length - 1;
-
-  // Per commit and folder: lines gained and lost. Folders are the ones of that day, because files
-  // keep their latest folder on the map but the story has to say where they were at the time.
-  const folder = (path: string) => (path.includes("/") ? path.slice(0, path.indexOf("/")) : "");
-  const called = (name: string) => name || "the top level";
-  type Step = { folder: string; commit: number; plus: number; minus: number; moved: number; born: number; gone: number; heaviest: number; group: number };
-  const gained = new Map<string, Step>();
-  files.forEach((f, i) => {
-    let before = -1, home = folder(f.moves[0]?.from ?? f.path);
-    const step = (commit: number, name: string, weight: number) => {
-      const id = `${commit}/${name}`;
-      const s = gained.get(id) ?? { folder: name, commit, plus: 0, minus: 0, moved: 0, born: 0, gone: 0, heaviest: -1, group: 0 };
-      if (weight > s.heaviest) { s.heaviest = weight; s.group = of[i]!; }
-      gained.set(id, s);
-      return s;
-    };
-    for (const [commit, size] of f.sizes) {
-      const was = Math.max(0, before), now = Math.max(0, size);
-      const move = f.moves.find((m) => m.commit === commit);
-      if (move && folder(move.to) !== home) {
-        step(commit, home, was).moved -= was;
-        home = folder(move.to);
-        step(commit, home, was).moved += was;
+/**
+ * Lines gained and lost per commit and folder. Folders are the ones of that day: files keep their
+ * latest folder in the groups, but the story has to say where they were at the time.
+ */
+function collectSteps(files: FileLife[], of: number[]): Step[] {
+  const steps = new Map<string, Step>();
+  files.forEach((file, i) => {
+    const touch = (commit: number, folder: string, weight: number) => {
+      const id = `${commit}/${folder}`;
+      let step = steps.get(id);
+      if (!step) {
+        step = { folder, commit, plus: 0, minus: 0, moved: 0, born: 0, gone: 0, heaviest: -1, group: 0 };
+        steps.set(id, step);
       }
-      const s = step(commit, home, Math.abs(now - was));
-      if (now > was) s.plus += now - was; else s.minus += was - now;
-      if (before < 0 && size >= 0) s.born++;
-      if (before >= 0 && size < 0) s.gone++;
+      if (weight > step.heaviest) {
+        step.heaviest = weight;
+        step.group = of[i]!;
+      }
+      return step;
+    };
+
+    let before = -1;
+    let home = topFolder(file.moves[0]?.from ?? file.path);
+    for (const [commit, size] of file.sizes) {
+      const was = Math.max(0, before);
+      const now = Math.max(0, size);
+      const move = file.moves.find((m) => m.commit === commit);
+      if (move && topFolder(move.to) !== home) {
+        touch(commit, home, was).moved -= was;
+        home = topFolder(move.to);
+        touch(commit, home, was).moved += was;
+      }
+      const step = touch(commit, home, Math.abs(now - was));
+      if (now > was) step.plus += now - was;
+      else step.minus += was - now;
+      if (before < 0 && size >= 0) step.born++;
+      if (before >= 0 && size < 0) step.gone++;
       before = size;
     }
   });
-  const steps = [...gained.values()].sort((a, b) => a.commit - b.commit);
-  const size = new Map<string, number>(), top = new Map<string, number>();
-  const apply = (s: Step) => { const n = (size.get(s.folder) ?? 0) + s.plus - s.minus + s.moved; size.set(s.folder, n); return n; };
-  for (const s of steps) top.set(s.folder, Math.max(top.get(s.folder) ?? 0, apply(s)));
-  // The weight of the whole project, as the land it takes on the map.
-  const whole = files.reduce((n, f) => n + peak(f), 0);
+  return [...steps.values()].sort((a, b) => a.commit - b.commit);
+}
 
-  type Idea = Chapter & { score: number };
+/** Folders that appeared, emptied, or changed size in one go. */
+function folderIdeas(steps: Step[], whole: number): Idea[] {
   const ideas: Idea[] = [];
-  size.clear();
-  const say = (commit: number, score: number, text: string, group?: number) => ideas.push({ commit, score, text, ...(group === undefined ? {} : { group }) });
-  const byCommit = new Map<number, Step[]>();
-  for (const s of steps) byCommit.set(s.commit, [...(byCommit.get(s.commit) ?? []), s]);
-  for (const s of steps) {
-    const name = called(s.folder), isNew = !size.has(s.folder), before = size.get(s.folder) ?? 0, after = apply(s), net = s.plus - s.minus;
-    if (s.commit === 0) continue;
+  const sizes = new Map<string, number>();
+  const peaks = new Map<string, number>();
+  const byCommit = Map.groupBy(steps, (step) => step.commit);
+  const apply = ({ folder, plus, minus, moved }: Step) => {
+    const size = (sizes.get(folder) ?? 0) + plus - minus + moved;
+    sizes.set(folder, size);
+    return size;
+  };
+  for (const step of steps) peaks.set(step.folder, Math.max(peaks.get(step.folder) ?? 0, apply(step)));
+  sizes.clear();
+
+  for (const step of steps) {
+    const { folder, commit, group, born, gone, moved } = step;
+    const name = called(folder);
+    const isNew = !sizes.has(folder);
+    const before = sizes.get(folder) ?? 0;
+    const after = apply(step);
+    const net = step.plus - step.minus;
+    const matters = folder && !moved && peaks.get(folder)! > whole * 0.015;
+    const say = (score: number, text: string, about = group) =>
+      ideas.push({ commit, score, text, group: about });
+
+    if (commit === 0) continue;
     if (isNew) {
       // A folder that arrives through a move is told as a move.
-      if (s.folder && s.born && !s.moved && top.get(s.folder)! > whole * 0.015) say(s.commit, 0.06 + top.get(s.folder)! / whole, `${name} appears, with ${count(s.born, "file")}.`, s.group);
-    } else if (s.folder && after <= 0 && s.gone && !s.moved && top.get(s.folder)! > whole * 0.015) {
-      say(s.commit, 0.1 + (before / whole) * 2, `${name} is gone: its last ${s.gone === 1 ? "file" : count(s.gone, "file")} left.`, s.group);
-    } else if (Math.abs(net) > whole * 0.02) {
-      const taker = net < 0 && byCommit.get(s.commit)!.find((o) => o !== s && o.plus - o.minus > -net * 0.6);
-      if (taker) say(s.commit, (-net / whole) * 2.5, `${count(-net, "line")} leave ${name}, and ${number(taker.plus - taker.minus)} arrive in ${called(taker.folder)}.`, taker.group);
-      else say(s.commit, (Math.abs(net) / whole) * 1.6, net > 0
-        ? `${name} grows by ${count(net, "line")} in one step.`
-        : `${name} drops ${count(-net, "line")}, ${Math.round((-net / Math.max(1, before)) * 100)}% of what it had.`, s.group);
+      if (born && matters)
+        say(0.06 + peaks.get(folder)! / whole, `${name} appears, with ${count(born, "file")}.`);
+    } else if (after <= 0 && gone && matters) {
+      const files = gone === 1 ? "file" : count(gone, "file");
+      say(0.1 + (before / whole) * 2, `${name} is gone: its last ${files} left.`);
+    } else if (net > whole * 0.02) {
+      say((net / whole) * 1.6, `${name} grows by ${count(net, "line")} in one step.`);
+    } else if (net < -whole * 0.02) {
+      const lost = -net;
+      const taker = byCommit.get(commit)!.find((o) => o !== step && o.plus - o.minus > lost * 0.6);
+      if (taker) {
+        const arrived = number(taker.plus - taker.minus);
+        say(
+          (lost / whole) * 2.5,
+          `${count(lost, "line")} leave ${name}, and ${arrived} arrive in ${called(taker.folder)}.`,
+          taker.group,
+        );
+      } else {
+        const share = Math.round((lost / Math.max(1, before)) * 100);
+        say((lost / whole) * 1.6, `${name} drops ${count(lost, "line")}, ${share}% of what it had.`);
+      }
     }
   }
-  // Whole folders that changed address, seen through renames.
-  const moves = new Map<string, { commit: number; from: string; to: string; group: number; files: number; lines: number }>();
-  files.forEach((f, i) => {
-    for (const m of f.moves) {
-      const from = folder(m.from), to = folder(m.to);
+  return ideas;
+}
+
+/** Whole folders that changed address, seen through renames. */
+function moveIdeas(files: FileLife[], of: number[], whole: number): Idea[] {
+  const trips = new Map<string, Move & { group: number; files: number; lines: number }>();
+  files.forEach((file, i) => {
+    for (const { commit, ...path } of file.moves) {
+      const from = topFolder(path.from);
+      const to = topFolder(path.to);
       if (from === to) continue;
-      const id = `${m.commit}/${from}/${to}`, move = moves.get(id) ?? { commit: m.commit, from, to, group: of[i]!, files: 0, lines: 0 };
-      move.files++;
-      move.lines += Math.max(0, f.sizes.find((s) => s[0] === m.commit)?.[1] ?? 0);
-      moves.set(id, move);
+      const id = `${commit}/${from}/${to}`;
+      const trip = trips.get(id) ?? { commit, from, to, group: of[i]!, files: 0, lines: 0 };
+      trip.files++;
+      trip.lines += Math.max(0, file.sizes.find(([at]) => at === commit)?.[1] ?? 0);
+      trips.set(id, trip);
     }
   });
-  for (const m of moves.values()) if (m.files > 1 && m.lines > whole * 0.02) say(m.commit, 0.15 + (m.lines / whole) * 1.5, `${count(m.files, "file")} move from ${called(m.from)} to ${called(m.to)}.`, m.group);
-  for (const tag of history.tags) {
-    const version = /^v?(\d+)\.0(?:\.0)*$/.exec(tag.name);
-    if (!version || version[1] === "0") continue;
-    let commit = commits.findIndex((t) => t > tag.time) - 1;
-    if (commit < -1) commit = last;
-    if (commit > 0) say(commit, 0.3, `Version ${version[1]}.0 is out.`);
+  return [...trips.values()]
+    .filter((trip) => trip.files > 1 && trip.lines > whole * 0.02)
+    .map(({ commit, from, to, group, files, lines }) => ({
+      commit,
+      group,
+      score: 0.15 + (lines / whole) * 1.5,
+      text: `${count(files, "file")} move from ${called(from)} to ${called(to)}.`,
+    }));
+}
+
+function releaseIdeas(tags: Tag[], commits: number[]): Idea[] {
+  const ideas: Idea[] = [];
+  for (const { name, time } of tags) {
+    const major = /^v?(\d+)\.0(?:\.0)*$/.exec(name)?.[1];
+    if (!major || major === "0") continue;
+    // The last commit that was already there when the tag was made.
+    const commit = commits.findLastIndex((t) => t <= time);
+    if (commit > 0) ideas.push({ commit, score: 0.3, text: `Version ${major}.0 is out.` });
+  }
+  return ideas;
+}
+
+function firstAndLast(files: FileLife[], last: number): Chapter[] {
+  const first = files.filter((file) => file.sizes[0]![0] === 0);
+  const opening = first.length ? `It starts with ${count(first.length, "file")}.` : "The first commit.";
+  if (!last) return [{ commit: 0, text: opening }];
+
+  let ending = `${count(files.filter(isAlive).length, "file")} today.`;
+  if (first.length > 1) {
+    const left = first.filter(isAlive).length;
+    const some = left === 0 ? "None" : left === first.length ? "All" : left;
+    ending += ` ${some} of the first ${first.length} ${left === 1 ? "is" : "are"} still here.`;
+  }
+  return [
+    { commit: 0, text: opening },
+    { commit: last, text: ending },
+  ];
+}
+
+export function buildFilm(history: History, title: string, maxChapters = 9): Film {
+  const { commits, tags } = history;
+  const files = history.files.filter((file) => file.sizes.length);
+  if (!files.length) throw new Error("No files are left to show after the exclusions.");
+  const { groups, of } = groupFiles(files);
+  const last = commits.length - 1;
+  const whole = files.reduce((sum, file) => sum + peak(file), 0);
+
+  const ideas = [
+    ...folderIdeas(collectSteps(files, of), whole),
+    ...moveIdeas(files, of, whole),
+    ...releaseIdeas(tags, commits),
+  ].sort((a, b) => b.score - a.score);
+
+  // Best moments first, as long as they are not on top of each other.
+  const chapters = firstAndLast(files, last);
+  const gap = Math.max(1, commits[last]! - commits[0]!) * 0.035;
+  for (const { score, ...idea } of ideas) {
+    if (chapters.length >= maxChapters) break;
+    if (chapters.every((c) => Math.abs(commits[c.commit]! - commits[idea.commit]!) > gap))
+      chapters.push(idea);
   }
 
-  const span = Math.max(1, commits[last]! - commits[0]!);
-  const first = new Set(files.filter((f) => f.sizes[0]![0] === 0));
-  const left = [...first].filter((f) => f.sizes.at(-1)![1] >= 0).length;
-  const alive = files.filter((f) => f.sizes.at(-1)![1] >= 0).length;
-  const chapters: Chapter[] = [{ commit: 0, text: first.size ? `It starts with ${count(first.size, "file")}.` : "The first commit." }];
-  if (last > 0) {
-    const ending = first.size ? ` ${left === 0 ? "None" : left === first.size ? "All" : left} of the first ${first.size} ${left === 1 ? "is" : "are"} still here.` : "";
-    chapters.push({ commit: last, text: `${count(alive, "file")} today.${first.size > 1 ? ending : ""}` });
-  }
-  // Best moments first, as long as they are not on top of each other.
-  for (const idea of ideas.sort((a, b) => b.score - a.score)) {
-    if (chapters.length >= maxChapters) break;
-    if (chapters.every((c) => Math.abs(commits[c.commit]! - commits[idea.commit]!) > span * 0.035)) {
-      chapters.push({ commit: idea.commit, text: idea.text, ...(idea.group === undefined ? {} : { group: idea.group }) });
-    }
-  }
   return {
-    title, commits, groups, files: files.map((f, i) => ({ path: f.path, group: of[i]!, sizes: f.sizes })),
+    title,
+    commits,
+    groups,
+    files: files.map(({ path, sizes, moves }, i) => ({
+      path,
+      group: of[i]!,
+      sizes,
+      ...(moves.length ? { moves } : {}),
+    })),
     chapters: chapters.sort((a, b) => a.commit - b.commit),
   };
 }

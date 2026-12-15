@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; connect-src 'self'; frame-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'"
+    />
+    <title>plotline · Live</title>
+    <style>
+      iframe {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe title="Live galaxy" src="film"></iframe>
+    <script>
+      // Only this page talks to the room. The film inside the frame keeps its offline policy.
+      const frame = document.querySelector("iframe");
+      const invitation = location.href;
+      const canInvite = /^#[a-f0-9]{48}$/.test(location.hash);
+      let room = { online: false, people: [] };
+
+      function show(next = room) {
+        room = next;
+        frame.contentWindow.postMessage({ ...room, canInvite }, location.origin);
+      }
+      frame.onload = () => show();
+
+      const feed = new EventSource("events");
+      feed.onmessage = (e) => show({ online: true, people: JSON.parse(e.data) });
+      feed.onerror = () => show({ online: false, people: [] });
+      feed.addEventListener("revision", (e) => {
+        if (e.data !== "{{REVISION}}") location.reload();
+      });
+
+      const askToCopy = () => prompt("Copy this team invite", invitation);
+      window.addEventListener("message", (e) => {
+        if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+        if (e.data !== "invite" || !canInvite) return;
+        if (navigator.clipboard) navigator.clipboard.writeText(invitation).catch(askToCopy);
+        else askToCopy();
+      });
+    </script>
+  </body>
+</html>

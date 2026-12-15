@@ -14,12 +14,13 @@ function node(tag, text) {
   el.textContent = text;
   return el;
 }
+
 function resize() {
   const w = Math.max(1, canvas.clientWidth),
     h = Math.max(1, canvas.clientHeight);
   const d = Math.min(devicePixelRatio || 1, 3840 / Math.max(w, h), Math.sqrt((3840 * 2160) / (w * h)));
-  canvas.width = canvas.clientWidth * d;
-  canvas.height = canvas.clientHeight * d;
+  canvas.width = w * d;
+  canvas.height = h * d;
   dirty = true;
 }
 new ResizeObserver(resize).observe(canvas);
@@ -30,8 +31,9 @@ function sync() {
   $("scrub").value = String(clock);
   $("scrub").setAttribute("aria-valuetext", date(index, true));
   $("past").style.width = (100 * clock) / LENGTH + "%";
-  if ($("duration").dataset.second !== String(Math.floor(clock))) {
-    $("duration").dataset.second = String(Math.floor(clock));
+  const second = String(Math.floor(clock));
+  if ($("duration").dataset.second !== second) {
+    $("duration").dataset.second = second;
     $("duration").replaceChildren(stamp(clock), node("span", " / " + stamp(LENGTH)));
   }
   if (ambient) {
@@ -42,6 +44,7 @@ function sync() {
     $("status").textContent = date(index) + ". " + moments[spoken].text;
   }
 }
+
 const controls = $("controls");
 function dismiss() {
   if (!controls.open) return;
@@ -49,6 +52,7 @@ function dismiss() {
   if (controls.contains(document.activeElement)) controls.querySelector("summary").focus();
   wake();
 }
+
 controls.addEventListener("toggle", wake);
 document.addEventListener("pointerdown", (e) => {
   if (!controls.contains(e.target)) dismiss();
@@ -117,8 +121,10 @@ function tick(now) {
     }
     if (playing) {
       clock = Math.min(LENGTH, clock + dt);
-      if (clock >= LENGTH && !calm.matches) setAmbient(true);
-      else if (clock >= LENGTH) playing = false;
+      if (clock >= LENGTH) {
+        playing = false;
+        if (!calm.matches) setAmbient(true);
+      }
       dirty = true;
     } else if (ambient && !calm.matches) {
       orbit += dt * 0.65;
@@ -146,6 +152,7 @@ function tick(now) {
   }
   requestAnimationFrame(tick);
 }
+
 function seek(to) {
   leave();
   if (ambient) setAmbient(false);

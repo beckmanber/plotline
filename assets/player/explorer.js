@@ -47,6 +47,67 @@ function details(t, index) {
     if (m.commit <= index) box.append(node("p", date(m.commit, true) + " · " + m.from + " → " + m.to));
   return box;
 }
+
+// A planet of its own for the folder panel. Drag it to bring a moon to the front and pick it.
+function folderPreview(group, state) {
+  const width = 600,
+    height = 260,
+    density = 1.5;
+  const preview = node("canvas", ""),
+    c = preview.getContext("2d");
+  preview.width = width * density;
+  preview.height = height * density;
+  preview.className = "preview";
+  preview.tabIndex = 0;
+  preview.setAttribute("aria-label", "Drag horizontally or use arrow keys to rotate. File list below.");
+  c.scale(density, density);
+
+  let rotation = ambient ? orbit : clock,
+    targets = [],
+    drag = null,
+    dragged = false;
+  function render() {
+    targets = [];
+    c.clearRect(0, 0, width, height);
+    const place = { g: state.worlds[group], x: width / 2, y: 109, r: 91, room: 134 };
+    paintWorld(c, place, { clock, u: 1, hits: targets, orbit: rotation, ambient: true });
+    label(c, folderName(place.g), place.x, 225, 16, mono, white, "center", width - 5);
+    label(c, folderSize(place.g), place.x, 244, 12, sans, muted, "center", width - 4);
+  }
+  preview.onkeydown = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    rotation += e.key === "ArrowRight" ? 3 : -3;
+    render();
+  };
+  preview.onpointerdown = (e) => {
+    dragged = false;
+    drag = { x: e.clientX, start: rotation };
+    preview.setPointerCapture(e.pointerId);
+  };
+  preview.onpointermove = (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 3) dragged = true;
+    if (!dragged) return;
+    rotation = drag.start - (dx * 90) / preview.clientWidth;
+    render();
+  };
+  preview.onpointerup = preview.onpointercancel = () => {
+    drag = null;
+  };
+  preview.onclick = (e) => {
+    if (dragged) return;
+    const box = preview.getBoundingClientRect();
+    const x = ((e.clientX - box.left) * width) / box.width,
+      y = ((e.clientY - box.top) * height) / box.height;
+    const target = hitAt(targets, x, y);
+    if (target?.t) explore(group, target.t);
+  };
+  render();
+  return preview;
+}
+
 function explore(group = null, item = null, subset = null) {
   const { index } = position(clock),
     state = stateAt(index);
@@ -57,72 +118,7 @@ function explore(group = null, item = null, subset = null) {
     const back = node("button", "← All files");
     back.onclick = () => explore();
     info.append(back);
-    const preview = node("canvas", "");
-    preview.width = 900;
-    preview.height = 390;
-    preview.style.width = "100%";
-    const pc = preview.getContext("2d");
-    pc.scale(1.5, 1.5);
-    const world = state.worlds[group];
-    const moons = [];
-    let rotation = ambient ? orbit : clock,
-      drag,
-      moved = false;
-    const renderPreview = () => {
-      pc.clearRect(0, 0, 600, 260);
-      moons.length = 0;
-      paintWorld(
-        pc,
-        { g: world, x: 300, y: 109, r: 91, room: 134, caption: 225, cell: 600 },
-        clock,
-        1,
-        moons,
-        false,
-        false,
-        false,
-        rotation,
-        true,
-      );
-    };
-    renderPreview();
-    preview.style.cssText = "width:100%;touch-action:pan-y;cursor:grab";
-    preview.tabIndex = 0;
-    preview.setAttribute("aria-label", "Drag horizontally or use arrow keys to rotate. File list below.");
-    preview.onkeydown = (e) => {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault();
-        rotation += e.key === "ArrowRight" ? 3 : -3;
-        renderPreview();
-      }
-    };
-    preview.onpointerdown = (e) => {
-      moved = false;
-      drag = { x: e.clientX, start: rotation };
-      preview.setPointerCapture(e.pointerId);
-    };
-    preview.onpointermove = (e) => {
-      if (!drag) return;
-      const dx = e.clientX - drag.x;
-      if (Math.abs(dx) > 3) moved = true;
-      if (moved) {
-        rotation = drag.start - (dx * 90) / preview.clientWidth;
-        renderPreview();
-      }
-    };
-    preview.onpointerup = preview.onpointercancel = () => {
-      drag = null;
-    };
-    preview.onclick = (e) => {
-      if (moved) return;
-      const r = preview.getBoundingClientRect();
-      const match = hitAt(
-        moons,
-        ((e.clientX - r.left) * 600) / r.width,
-        ((e.clientY - r.top) * 260) / r.height,
-      );
-      if (match?.t) explore(group, match.t);
-    };
-    info.append(preview, node("small", "Drag to rotate · Select a moon for details"));
+    info.append(folderPreview(group, state), node("small", "Drag to rotate · Select a moon for details"));
   }
   const records = subset ?? state.entries.filter((t) => group === null || group === t.group);
   const search = node("input", "");
@@ -150,7 +146,7 @@ function explore(group = null, item = null, subset = null) {
     for (const g of state.worlds)
       if (g.live.length || g.lost.length) {
         const link = node("button", g.name + " (" + g.live.length + ")");
-        link.style.cssText = "margin-right:18px;white-space:normal;color:var(--gold)";
+        link.className = "folder";
         link.onclick = () => explore(g.id);
         info.append(link);
       }

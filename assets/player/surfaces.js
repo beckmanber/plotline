@@ -33,6 +33,7 @@ function geometry(N, m) {
   spheres.set(N, cached);
   return cached;
 }
+
 function terrain(g) {
   if (g.terrain) return g.terrain;
   const W = 1024,
@@ -95,6 +96,7 @@ function terrain(g) {
   }
   return (g.terrain = { map, W, H });
 }
+
 // One shared WebGL canvas. Generate terrain on the sphere at the projected
 // pixel density, without stretching a low-resolution latitude/longitude map.
 let gpu;
@@ -223,6 +225,7 @@ function createGlobeRenderer() {
     return { target, n };
   };
 }
+
 function paintSurface(c, g, time, empty, m, r) {
   const transform = c.getTransform();
   const scale = Math.hypot(transform.a, transform.b);
@@ -247,6 +250,7 @@ function paintSurface(c, g, time, empty, m, r) {
   if (frame) c.drawImage(frame.target, 0, 0, frame.n, frame.n, -r, -r, 2 * r, 2 * r);
   else c.drawImage(surface(g, time, empty, m, diameter), -r, -r, 2 * r, 2 * r);
 }
+
 function surface(g, orbit, empty, matrix, diameter) {
   // Bounded software path for browsers without WebGL 2.
   const N = diameter <= 256 ? 256 : diameter <= 512 ? 512 : 768;

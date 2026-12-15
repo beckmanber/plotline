@@ -17,6 +17,7 @@ function journeys(time) {
     upper(schedule, time, (r) => r.start),
   );
 }
+
 function deliver(c, route, places, time, u, w) {
   const a = places.find((p) => p.g.id === route.source),
     b = places.find((p) => p.g.id === route.target);

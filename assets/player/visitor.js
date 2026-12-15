@@ -18,6 +18,7 @@ function flight(places, seconds, area) {
   const t = (distance - a.distance) / (b.distance - a.distance);
   return a.xyz.map((v, k) => v + (b.xyz[k] - v) * t);
 }
+
 function traceCourse(places, area) {
   const unit = Math.min(area.w, area.h);
   const route = [],

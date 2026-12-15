@@ -7,6 +7,7 @@ function dot(c, x, y, r, color) {
   c.fillStyle = color;
   c.fill();
 }
+
 function fit(c, s, width) {
   if (c.measureText(s).width <= width) return s;
   let a = 0,
@@ -18,6 +19,7 @@ function fit(c, s, width) {
   }
   return s.slice(0, a) + "…";
 }
+
 function wrap(c, str, width) {
   const lines = [""];
   for (const word of str.split(" ")) {
@@ -27,6 +29,14 @@ function wrap(c, str, width) {
   }
   return lines.map((line) => fit(c, line, width));
 }
+
+const folderName = (g) => (g.path === "" ? "root" : g.path === "*" ? "other" : g.name);
+function folderSize(g, short) {
+  if (!g.live.length) return "0 files";
+  const size = count(g.live.length, "file");
+  return short ? size : size + "  ·  " + count(g.lines, "line");
+}
+
 const mono = "ui-monospace, Menlo, monospace";
 const sans = "Plotline, sans-serif";
 const serif = "Georgia, 'Times New Roman', serif";

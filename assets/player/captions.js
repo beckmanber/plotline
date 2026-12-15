@@ -4,16 +4,11 @@ function captions(c, places, area, u, mobile, hits, spot, minimal = false) {
   for (let i = places.length - 1; i >= 0; i--) {
     const p = places[i],
       { x, y, g, cell } = p;
-    const text = g.path === "" ? "root" : g.path === "*" ? "other" : g.name;
+    const text = folderName(g);
     const size = Math.max(13, u * 16);
     c.font = size + "px " + mono;
     const width = Math.min(cell - 4, Math.max(mobile ? 68 : 165 * u, c.measureText(text).width + 10));
     const anchor = clamp(x, area.x + width / 2, area.x + area.w - width / 2);
-    const detail = !g.live.length
-      ? "0 files"
-      : mobile
-        ? count(g.live.length, "file")
-        : count(g.live.length, "file") + "  ·  " + count(g.lines, "line");
     const height = 35 * u;
     if (x < area.x - p.r || x > area.x + area.w + p.r || y < area.y - p.r || y > area.y + area.h + p.r)
       continue;
@@ -65,7 +60,18 @@ function captions(c, places, area, u, mobile, hits, spot, minimal = false) {
       c.shadowColor = "#030406";
       c.shadowBlur = 5;
       label(c, text, left, cy, size, mono, spot === g.id ? gold : white, "center", width);
-      if (!minimal) label(c, detail, left, cy + 19 * u, Math.max(11, u * 12), sans, muted, "center", width);
+      if (!minimal)
+        label(
+          c,
+          folderSize(g, mobile),
+          left,
+          cy + 19 * u,
+          Math.max(11, u * 12),
+          sans,
+          muted,
+          "center",
+          width,
+        );
       c.restore();
       occupied.push({ x: left, y: cy, width });
       hits.push({ g, x: left, y: cy + 4 * u, label: true, width, height });

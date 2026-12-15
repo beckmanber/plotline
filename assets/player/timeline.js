@@ -34,6 +34,7 @@ function upper(a, v, key) {
   }
   return lo;
 }
+
 // A small commit-order component keeps even equal timestamps independently seekable.
 const lastIndex = commits.length - 1,
   span = commits[lastIndex] - commits[0];
@@ -63,22 +64,26 @@ function position(clock) {
   const index = beat.hold ? moments[beat.chapter].commit : upper(times, t + 1e-12, (x) => x) - 1;
   return { beat, k, index };
 }
+
 function instant(index) {
   const t = times[index],
     beat = beats.find((b) => b.to >= t);
   return beat.hold ? beat.a : beat.a + ((beat.b - beat.a) * (t - beat.from)) / (beat.to - beat.from);
 }
+
 function hash(s) {
   let h = 2166136261;
   for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
   return h >>> 0;
 }
+
 function random(seed) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 }
+
 const groups = film.groups.map((g, id) => ({ ...g, id }));
 const homes = new Map(groups.map((g) => [g.path, g.id]));
 function home(path, fallback) {
@@ -92,6 +97,7 @@ function home(path, fallback) {
   homes.set(folder, id);
   return id;
 }
+
 const files = film.files.map((file, id) => {
   const moves = (file.moves ?? []).map((m) => ({
     ...m,
@@ -127,6 +133,7 @@ function snapshot(index) {
   }
   return { worlds, entries, alive, lines };
 }
+
 // Compare sizes to a stable measure for the whole film, including one-folder projects.
 const peakLines = files.reduce((total, f) => total + f.sizes.reduce((n, s) => Math.max(n, s[1]), 0), 0);
 const eventTimes = commits.map((_, i) => instant(i));

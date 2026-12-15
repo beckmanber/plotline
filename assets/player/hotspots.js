@@ -6,6 +6,7 @@ function gravityFiles(state) {
     .sort((a, b) => b.n * Math.log2(b.size) - a.n * Math.log2(a.size))
     .slice(0, 5);
 }
+
 function gravityPanel() {
   openPanel("Black holes");
   const state = stateAt(position(clock).index),
@@ -24,6 +25,7 @@ function gravityPanel() {
     $("list").append(b);
   }
 }
+
 function blackHoles(c, places, state, hits, u) {
   const seen = new Set();
   for (const t of gravityFiles(state)) {

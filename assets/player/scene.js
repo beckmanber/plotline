@@ -1,6 +1,7 @@
 // Compose a frame for playback, ambient viewing, or export.
-function paintWorld(c, p, clock, u, hits, mobile, highlight, still, orbit = clock, ambient = false, cargo) {
-  const { g, x, y, r, room, caption, cell } = p;
+// `cargo` holds the files that are travelling in a rocket, so they are not drawn twice.
+function paintWorld(c, p, { clock, u, hits, still = false, orbit = clock, ambient = false, cargo }) {
+  const { g, x, y, r, room } = p;
   const live = g.live,
     n = live.length;
   hits.push({ x, y, r, g });
@@ -91,26 +92,41 @@ function paintWorld(c, p, clock, u, hits, mobile, highlight, still, orbit = cloc
   if (n) ring(true);
   satellites(true);
   c.restore();
-  if (p.matrix) return;
-  const name = g.path === "" ? "root" : g.path === "*" ? "other" : g.name;
-  label(c, name, x, caption, Math.max(13, u * 16), mono, highlight ? gold : white, "center", cell - 5);
-  const detail = !n
-    ? "0 files"
-    : mobile
-      ? count(n, "file")
-      : count(n, "file") + "  ·  " + count(g.lines, "line");
-  label(c, detail, x, caption + 19 * u, Math.max(11, u * 12), sans, muted, "center", cell - 4);
-  hits.push({ x, y, r: radius, g, caption, cell });
 }
+
+function paintSky(c, w, h, view, u, mobile) {
+  c.fillStyle = "#07080b";
+  c.fillRect(0, 0, w, h);
+  for (const [x, y, s] of stars) {
+    if (mobile && s < 0.52) continue;
+    c.fillStyle = s > 0.94 ? "#d2d0c693" : s > 0.7 ? "#e3e4ff48" : "#edeaff25";
+    const [a, b] = rotate(view.matrix, (x - 0.5) * 2, (y - 0.5) * 2, s * 2 - 1);
+    c.fillRect((a * 0.5 + 0.5) * w, (b * 0.5 + 0.5) * h, (s + 0.3) * u, (s + 0.3) * u);
+  }
+}
+
+// The date, the totals and the sentence of the moment.
+function paintStory(c, state, { index, beat }, { x, y, width, room, font, u, ambient }) {
+  const folders = state.worlds.filter((g) => g.live.length).length;
+  const text = beat.hold
+    ? moments[beat.chapter].text
+    : count(state.alive, "file") + " in " + count(folders, "folder") + ".";
+  const summary = count(state.alive, "file") + "  /  " + count(state.lines, "line");
+  const heading = date(index, ambient) + "    ·    " + summary;
+  c.save();
+  c.globalAlpha = ambient ? 0.59 : 0.78;
+  label(c, heading, x, y, Math.max(11, 13 * u), mono, "#bebcb8", "left", room);
+  if (!ambient) {
+    c.font = font + "px " + serif;
+    wrap(c, text, width).forEach((line, i) =>
+      label(c, line, x, y + font * 1.35 + i * font * 1.13, font, serif, "#d3cfc7", "left", width),
+    );
+  }
+  c.restore();
+}
+
 function draw(c, w, h, clock, options = {}) {
-  const {
-    focus = null,
-    screen = false,
-    still = false,
-    orbit = clock,
-    ambient = false,
-    view = homeView(),
-  } = options;
+  const { screen = false, still = false, orbit = clock, ambient = false, view = homeView() } = options;
   const mobile = w < 760 || h > w * 1.03,
     u = mobile ? clamp(w / 410, 0.89, 1.2) : clamp(Math.min(w / 1300, h / 740), 0.88, 1.55);
   const m = w * 0.04,
@@ -119,57 +135,22 @@ function draw(c, w, h, clock, options = {}) {
   const chapter = moments[beat.chapter],
     hits = [];
   c.save();
-  c.fillStyle = "#07080b";
-  c.fillRect(0, 0, w, h);
   c.textBaseline = "alphabetic";
-  for (const [sx, sy, s] of stars) {
-    if (mobile && s < 0.52) continue;
-    c.fillStyle = s > 0.94 ? "#d2d0c693" : s > 0.7 ? "#e3e4ff48" : "#edeaff25";
-    const [a, b, z] = rotate(view.matrix, (sx - 0.5) * 2, (sy - 0.5) * 2, s * 2 - 1);
-    const px = (a * 0.5 + 0.5) * w,
-      py = (b * 0.5 + 0.5) * h;
-    c.fillRect(px, py, (s + 0.3) * u, (s + 0.3) * u);
-  }
+  paintSky(c, w, h, view, u, mobile);
   if (!screen) label(c, "plotline   /   " + film.title, m, 52 * u, 17 * u, mono, white, "left", w - 2 * m);
   const railHeight = screen && !ambient ? (w <= 760 ? 48 : 56) : 0;
   const top = mobile ? 80 : Math.max(86, 95 * u),
     bottom = h - railHeight - (screen ? 6 : 30) * u;
-  // The text is a background layer, never a column beside the universe.
-  const lineWidth = mobile ? w - 2 * m : w * 0.81;
-  const font = mobile ? 16 * u : 22 * u;
-  const summary = count(state.alive, "file") + "  /  " + count(state.lines, "line");
-  const heading = ambient ? date(index, true) : date(index);
-  const text = beat.hold
-    ? chapter.text
-    : count(state.alive, "file") +
-      " in " +
-      count(state.worlds.filter((g) => g.live.length).length, "folder") +
-      ".";
-  c.save();
-  c.globalAlpha = ambient ? 0.59 : 0.78;
-  if ((!screen || !landing) && (!ambient || !screen))
-    label(
-      c,
-      heading + "    ·    " + summary,
-      m,
-      top,
-      Math.max(11, 13 * u),
-      mono,
-      "#bebcb8",
-      "left",
-      w - 2 * m,
-    );
-  if (!ambient && (!landing || !screen)) {
-    c.font = font + "px " + serif;
-    wrap(c, text, lineWidth).forEach((line, i) =>
-      label(c, line, m, top + font * 1.35 + i * font * 1.13, font, serif, "#d3cfc7", "left", lineWidth),
-    );
+  // On screen, the story gives way to the planet you land on and to the ambient view.
+  if (!screen || (!landing && !ambient)) {
+    const width = mobile ? w - 2 * m : w * 0.81;
+    const font = mobile ? 16 * u : 22 * u;
+    paintStory(c, state, { index, beat }, { x: m, y: top, width, room: w - 2 * m, font, u, ambient });
   }
-  c.restore();
   const start = ambient && screen ? Math.min(65, h * 0.12) : top + (mobile ? 63 : 45) * u;
   const area = { x: 0, y: start, w, h: Math.max(80, bottom - start - 12 * u) };
   if (screen) screenArea = area;
-  const places = layout(state, area, mobile, u, focus, index, clock, still || ambient);
+  const places = layout(state, area, mobile, u, index, clock, still || ambient);
   const seconds = options.seconds ?? 0;
   let ship = project(places, area, screen ? view : { ...view }, ambient && !still ? seconds : null);
   const landed = screen && landing;
@@ -179,7 +160,7 @@ function draw(c, w, h, clock, options = {}) {
   }
   // The composition guides placement only. The canvas edges are the only crop.
   c.save();
-  const routes = !still && !ambient && focus === null ? journeys(clock) : [];
+  const routes = !still && !ambient ? journeys(clock) : [];
   const cargo = new Set(routes.flatMap((route) => route.ids));
   for (const p of places) {
     if (landed && !p.intro) continue;
@@ -188,26 +169,17 @@ function draw(c, w, h, clock, options = {}) {
       ship = null;
     }
     c.globalAlpha = p.intro;
-    paintWorld(
-      c,
-      p,
-      clock,
-      u,
-      hits,
-      mobile,
-      beat.hold && chapter.group === p.g.id,
-      still,
-      orbit,
-      ambient,
-      cargo,
-    );
+    paintWorld(c, p, { clock, u, hits, still, orbit, ambient, cargo });
     c.globalAlpha = 1;
     if (landed) paintPins(c, p, hits);
   }
   if (ship) saucer(c, ship, view, seconds, u);
   if (!places.length)
     label(c, "No active files", area.x + area.w / 2, area.y + area.h / 2, 16 * u, mono, muted, "center");
-  if (!landed && !ambient) effects(c, w, h, places, clock, beat, chapter, u, still);
+  if (!landed && !ambient && !still) {
+    paintDeletions(c, places, clock, u);
+    paintRelease(c, w, h, clock, beat, u);
+  }
   if (!landed && film.github) station(c, w, h, u, index, ambient, still, clock);
   if (!landed) for (const route of routes) deliver(c, route, places, clock, u, w);
   const bounds = { x: 5, y: start - 6, w: w - 10, h: bottom - start - 9 };
@@ -228,4 +200,3 @@ function draw(c, w, h, clock, options = {}) {
   c.restore();
   return hits;
 }
-window.plotline = { draw, LENGTH, beats };

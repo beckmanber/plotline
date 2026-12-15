@@ -90,7 +90,8 @@ Everything runs on your machine and the page makes no network requests. It conta
 - git guesses renames by similarity. A file that was moved and rewritten in the same commit may count as one deleted and one new.
 - Releases come from tags such as `v2.0` or `2.0.0`.
 - Sizes are in lines, so images and other binary files are tiny.
-- Video export depends on the browser. It is tested in Chrome on macOS.
+- A file that turns from binary into text counts its lines from zero.
+- Video export depends on the browser. It is tested in Chrome and WebKit on macOS.
 
 ## Contributing
 

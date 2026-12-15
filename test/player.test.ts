@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { playerSource } from "../src/page.ts";
-import test from "node:test";
+import { test } from "node:test";
 import vm from "node:vm";
+import { playerSource } from "../src/page.ts";
 
-// Exercise the real player clock without a browser, display or additional packages.
+// Runs the real player against a page made of stubs, without a browser.
 const source = await playerSource();
 const film = {
   title: "tiny",
@@ -169,6 +169,7 @@ test("landing keeps the film paused and subfolders only expose matching files", 
   run("leave()");
   assert.ok(run("!landing && clock===LENGTH"));
 });
+
 test("a moving teammate keeps a departure planet and expired editors disappear", () => {
   const run = setup();
   run('crewUpdate([{name:"A",group:"tests"}]);crewUpdate([{name:"A",group:"src"}])');
@@ -246,6 +247,7 @@ test("zooming out never leaves a project, but the logo returns to the catalogue"
   run('$("logo").onclick()');
   assert.ok(run('overview && $("timeline").hidden && $("name").textContent==="Galaxy"'));
 });
+
 test("UHD image export has twice the linear resolution of the movie", () => {
   const run = setup();
   assert.ok(

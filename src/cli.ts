@@ -3,7 +3,7 @@ import { realpath, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { relay } from "./live.ts";
 import { renderPage } from "./page.ts";
-import { makeFilm, projects, revision, type FilmOptions, type ProjectFilm } from "./projects.ts";
+import { makeFilm, makeFilms, projects, revision, type FilmOptions, type ProjectFilm } from "./projects.ts";
 import { hostAddress, roomFor } from "./session.ts";
 
 const HELP = `plotline [repository or parent directory] [options]
@@ -47,16 +47,9 @@ type Flags = ReturnType<typeof readArgs>["values"];
 
 /** Writes a page with one film, or a galaxy when there are several projects. */
 async function generate(repos: string[], options: FilmOptions, out: string) {
-  const films: ProjectFilm[] = [];
-  for (const repo of repos) {
-    try {
-      films.push(await makeFilm(repo, options));
-    } catch (error) {
-      if (repos.length === 1) throw error;
-      console.warn("Skipped", JSON.stringify(repo), messageOf(error));
-    }
-  }
-  if (!films.length) throw new Error("No readable project history.");
+  const films = await makeFilms(repos, options, (repo, error) =>
+    console.warn("Skipped", JSON.stringify(repo), messageOf(error)),
+  );
   await writeFile(out, await renderPage(...films));
   for (const film of films)
     console.log(JSON.stringify(film.title), film.commits.length, "commits,", film.files.length, "files.");

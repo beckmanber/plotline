@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>plotline</title>
+    <link rel="stylesheet" href="start.css" />
+  </head>
+  <body>
+    <header>
+      <button id="back" hidden>Projects</button>
+      <span id="title"></span>
+      <button id="live" aria-pressed="false" title="Follow new commits as they are made" hidden>Live</button>
+    </header>
+    <main>
+      <button id="planet">
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <circle id="edge" cx="200" cy="200" r="150" />
+          <g id="moon"><circle cx="200" cy="50" r="7" /></g>
+        </svg>
+        <span id="prompt"></span>
+        <small id="hint"></small>
+      </button>
+      <p id="problem" role="alert"></p>
+      <nav id="recent" aria-labelledby="recent-title" hidden>
+        <h2 id="recent-title">Recent projects</h2>
+        <ul></ul>
+      </nav>
+    </main>
+    <script src="start.js"></script>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 {
   "name": "git-plotline",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Watch a git project grow into a planetary system: folders are planets, files are moons.",
   "type": "module",
   "license": "MIT",

@@ -25,7 +25,7 @@ export async function projects(root: string): Promise<string[]> {
   for (const entry of await readdir(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules") continue;
     const path = join(root, entry.name);
-    if (await isRepo(path)) repos.push(path);
+    if (await isRepo(path).catch(() => false)) repos.push(path);
   }
   if (!repos.length) throw new Error("No repositories found. Choose a Git repository or its parent folder.");
   return repos.sort();
@@ -41,4 +41,23 @@ export async function makeFilm(repo: string, options: FilmOptions): Promise<Proj
   const film = buildFilm(await readHistory(repo, options), title);
   if (!options.github) return film;
   return { ...film, github: await readGitHub(options.github, await revision(repo, options.branch)) };
+}
+
+/** One film per project. With several, those that cannot be read are reported and left out. */
+export async function makeFilms(
+  repos: string[],
+  options: FilmOptions,
+  skipped: (repo: string, error: unknown) => void = () => {},
+): Promise<ProjectFilm[]> {
+  const films: ProjectFilm[] = [];
+  for (const repo of repos) {
+    try {
+      films.push(await makeFilm(repo, options));
+    } catch (error) {
+      if (repos.length === 1) throw error;
+      skipped(repo, error);
+    }
+  }
+  if (!films.length) throw new Error("No readable project history.");
+  return films;
 }

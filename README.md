@@ -8,7 +8,20 @@ Watch a git project grow into a planetary system. Every folder is a planet, ever
 
 ## Film your own project
 
-You need git and Node 22.18 or later.
+### With the Mac app
+
+**[Download plotline for Mac](https://github.com/beckmanber/plotline/releases/latest/download/plotline-mac.dmg)** (macOS 13 or later, Apple silicon and Intel, about 210 MB), drag it to Applications, and drop a project folder on its window. It needs git, which comes with Apple's developer tools: if you do not have it, run `xcode-select --install` in the Terminal.
+
+The app is not signed with an Apple developer account, so macOS blocks it the first time:
+
+1. Open plotline and close the warning.
+2. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+
+Turn on **Live** in the corner of the window to see new commits arrive as you make them.
+
+### From the terminal
+
+On any system, with git and Node 22.18 or later:
 
 ```sh
 git clone https://github.com/beckmanber/plotline.git
@@ -91,7 +104,7 @@ Everything runs on your machine and the page makes no network requests. It conta
 - Releases come from tags such as `v2.0` or `2.0.0`.
 - Sizes are in lines, so images and other binary files are tiny.
 - A file that turns from binary into text counts its lines from zero.
-- Video export depends on the browser. It is tested in Chrome and WebKit on macOS.
+- Video export depends on the browser. It is tested in Chrome, WebKit and the app on macOS.
 
 ## Contributing
 
@@ -100,6 +113,8 @@ npm test
 npm run typecheck
 npm run format
 ```
+
+The Mac app is in `desktop/`. Run `npm install` there, then `npm start`, `npm test` or `npm run package`.
 
 The tests build small repositories with the real git. The browser code is in `assets/player/`, loaded in the order listed in `src/page.ts`.
 

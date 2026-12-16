@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -59,4 +59,16 @@ test("CLI reports excluded histories and prevents accidental sharing of a parent
   assert.throws(fail(dir, "--branch", "missing"), /missing/);
   assert.throws(fail("nowhere"), /There is no folder at nowhere/);
   assert.throws(fail(dir, "--no-write"), /requires --team or --live/);
+});
+
+test("a folder that cannot be read does not hide the projects next to it", async () => {
+  const root = folder();
+  const dir = fixture(root, "open");
+  const locked = fixture(root, "locked");
+  chmodSync(locked, 0);
+  try {
+    assert.deepEqual(await projects(root), [dir]);
+  } finally {
+    chmodSync(locked, 0o700);
+  }
 });

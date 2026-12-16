@@ -1,0 +1,19 @@
+{
+  "name": "plotline-desktop",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "prestart": "npm --prefix .. run build",
+    "start": "electron .",
+    "pretest": "npm --prefix .. run build",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "prepackage": "npm --prefix .. run build",
+    "package": "electron-builder --projectDir .. --config desktop/builder.config.js --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.0"
+  }
+}

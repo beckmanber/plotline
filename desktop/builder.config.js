@@ -41,5 +41,18 @@ export default {
       ],
     },
   },
-  dmg: { title: "plotline", artifactName: "plotline-mac.dmg" },
+  dmg: {
+    title: "plotline",
+    artifactName: "plotline-mac.dmg",
+    icon: "desktop/volume.icns",
+    // The names sit on the planet: the Finder writes them in black or white, and both can be read there.
+    background: "desktop/background.png",
+    window: { width: 660, height: 420 },
+    iconSize: 128,
+    iconTextSize: 13,
+    contents: [
+      { x: 180, y: 200 },
+      { x: 480, y: 200, type: "link", path: "/Applications" },
+    ],
+  },
 };
